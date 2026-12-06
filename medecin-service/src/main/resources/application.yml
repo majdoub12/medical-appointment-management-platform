@@ -1,0 +1,22 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: medecin-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/medecin_db
+    username: medecin_user
+    password: ${MEDECIN_DB_PASSWORD:change_me_medecin}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+jwt:
+  secret: ${JWT_SECRET}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
