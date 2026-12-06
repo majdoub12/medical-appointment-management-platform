@@ -7,6 +7,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import tn.issat.medical.calendrier_service.dto.CreateSlotRequest;
+import tn.issat.medical.calendrier_service.dto.GenerateSlotsRequest;
+import tn.issat.medical.calendrier_service.dto.GenerateSlotsResponse;
 import tn.issat.medical.calendrier_service.dto.SlotResponse;
 import tn.issat.medical.calendrier_service.model.SlotStatus;
 import tn.issat.medical.calendrier_service.service.SlotService;
@@ -56,4 +58,17 @@ public class SlotController {
         UUID callerId = UUID.fromString(jwt.getSubject());
         return ResponseEntity.ok(slotService.listSlots(doctorId, date, status, callerId));
     }
+
+
+    @PostMapping("/slots/generate")
+    public ResponseEntity<GenerateSlotsResponse> generate(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody GenerateSlotsRequest request
+    ) {
+        UUID doctorId = UUID.fromString(jwt.getSubject());
+        String doctorName = jwt.getClaimAsString("name");
+        GenerateSlotsResponse report = slotService.generate(doctorId, doctorName, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(report);
+    }
+
 }

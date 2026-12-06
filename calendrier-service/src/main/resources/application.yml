@@ -9,13 +9,11 @@ spring:
     username: calendrier_user
     password: ${CALENDRIER_DB_PASSWORD:change_me_calendrier}
   jpa:
-    hibernate:
-      ddl-auto: validate
-    open-in-view: false
     properties:
       hibernate:
         jdbc:
           time_zone: UTC
+          batch_size: 50
 
 jwt:
   secret: ${JWT_SECRET}
@@ -27,3 +25,5 @@ eureka:
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka/
+
+

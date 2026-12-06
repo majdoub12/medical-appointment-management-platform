@@ -5,6 +5,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.issat.medical.calendrier_service.dto.CreateSlotRequest;
+import tn.issat.medical.calendrier_service.dto.GenerateSlotsRequest;
+import tn.issat.medical.calendrier_service.dto.GenerateSlotsResponse;
 import tn.issat.medical.calendrier_service.dto.SlotResponse;
 import tn.issat.medical.calendrier_service.exception.InvalidSlotException;
 import tn.issat.medical.calendrier_service.exception.SlotAlreadyBookedException;
@@ -14,15 +16,20 @@ import tn.issat.medical.calendrier_service.model.SlotStatus;
 import tn.issat.medical.calendrier_service.repository.SlotRepository;
 import tn.issat.medical.calendrier_service.repository.SlotSpecifications;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
+import java.time.*;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 @Service
 public class SlotService {
+
+    public static final int MAX_GENERATION_DAYS = 31;
+    public static final int MAX_CANDIDATES_PER_REQUEST = 1000;
+
+    public record SlotCandidate(Instant start, Instant end) {
+    }
 
     private final SlotRepository slotRepository;
     private final ZoneId clinicZone;
@@ -56,6 +63,104 @@ public class SlotService {
 
         AvailabilitySlot saved = slotRepository.saveAndFlush(slot);
         return SlotResponse.fromEntity(saved, clinicZone);
+    }
+
+    @Transactional
+    public GenerateSlotsResponse generate(UUID doctorId, String doctorName, GenerateSlotsRequest request) {
+        List<SlotCandidate> candidates = computeCandidates(request, clinicZone);
+
+        if (candidates.isEmpty()) {
+            return new GenerateSlotsResponse(0, 0);
+        }
+
+        Instant now = clock.instant();
+        int skipped = 0;
+        List<SlotCandidate> futureCandidates = new ArrayList<>();
+
+        for (SlotCandidate candidate : candidates) {
+            if (!candidate.start().isAfter(now)) {
+                skipped++;
+            } else {
+                futureCandidates.add(candidate);
+            }
+        }
+
+        if (futureCandidates.isEmpty()) {
+            return new GenerateSlotsResponse(0, skipped);
+        }
+
+        Instant periodStart = futureCandidates.getFirst().start();
+        Instant periodEnd = futureCandidates.getLast().end();
+
+        List<AvailabilitySlot> existingSlots = slotRepository.findOverlappingInPeriod(
+                doctorId,
+                periodStart,
+                periodEnd
+        );
+
+        List<AvailabilitySlot> toSave = new ArrayList<>();
+        for (SlotCandidate candidate : futureCandidates) {
+            boolean conflicts = existingSlots.stream().anyMatch(existing ->
+                    existing.getStartTime().isBefore(candidate.end())
+                            && existing.getEndTime().isAfter(candidate.start())
+            );
+
+            if (conflicts) {
+                skipped++;
+            } else {
+                toSave.add(new AvailabilitySlot(
+                        doctorId,
+                        doctorName,
+                        candidate.start(),
+                        candidate.end(),
+                        SlotStatus.AVAILABLE
+                ));
+            }
+        }
+
+        if (!toSave.isEmpty()) {
+            slotRepository.saveAllAndFlush(toSave);
+        }
+
+        return new GenerateSlotsResponse(toSave.size(), skipped);
+    }
+
+    public List<SlotCandidate> computeCandidates(GenerateSlotsRequest request, ZoneId zone) {
+        if (request.dateFrom().isAfter(request.dateTo())) {
+            throw new InvalidSlotException("dateFrom must not be after dateTo");
+        }
+        if (!request.dayStart().isBefore(request.dayEnd())) {
+            throw new InvalidSlotException("dayStart must be before dayEnd");
+        }
+        if (request.slotMinutes() == null || request.slotMinutes() <= 0) {
+            throw new InvalidSlotException("slotMinutes must be positive");
+        }
+
+        long inclusiveDays = ChronoUnit.DAYS.between(request.dateFrom(), request.dateTo()) + 1;
+        if (inclusiveDays > MAX_GENERATION_DAYS) {
+            throw new InvalidSlotException("Date range exceeds maximum of " + MAX_GENERATION_DAYS + " days");
+        }
+
+        List<SlotCandidate> candidates = new ArrayList<>();
+        int minutes = request.slotMinutes();
+
+        for (LocalDate date = request.dateFrom(); !date.isAfter(request.dateTo()); date = date.plusDays(1)) {
+            ZonedDateTime cursor = ZonedDateTime.of(date, request.dayStart(), zone);
+            ZonedDateTime limit = ZonedDateTime.of(date, request.dayEnd(), zone);
+
+            while (!cursor.plusMinutes(minutes).isAfter(limit)) {
+                ZonedDateTime next = cursor.plusMinutes(minutes);
+                candidates.add(new SlotCandidate(cursor.toInstant(), next.toInstant()));
+
+                if (candidates.size() > MAX_CANDIDATES_PER_REQUEST) {
+                    throw new InvalidSlotException("Generated candidates exceed maximum of " + MAX_CANDIDATES_PER_REQUEST);
+                }
+
+                cursor = next;
+            }
+        }
+
+        return candidates;
     }
 
     @Transactional
