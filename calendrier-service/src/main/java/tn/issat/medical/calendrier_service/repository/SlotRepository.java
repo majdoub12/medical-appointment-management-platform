@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import tn.issat.medical.calendrier_service.model.AvailabilitySlot;
+import tn.issat.medical.calendrier_service.model.SlotStatus;
 
 import java.time.Instant;
 import java.util.List;
@@ -16,6 +17,25 @@ public interface SlotRepository extends JpaRepository<AvailabilitySlot, UUID>, J
     @Modifying(clearAutomatically = true)
     @Query("delete from AvailabilitySlot s where s.id = :id and s.doctorId = :doctorId and s.status = 'AVAILABLE'")
     int deleteIfOwnedAndAvailable(@Param("id") UUID id, @Param("doctorId") UUID doctorId);
+
+    @Modifying(clearAutomatically = true)
+    @Query("""
+            update AvailabilitySlot s
+               set s.status = :to
+             where s.id = :id
+               and s.status = :from
+               and s.startTime > :now
+            """)
+    int reserveIfAvailableAndFuture(
+            @Param("id") UUID id,
+            @Param("from") SlotStatus from,
+            @Param("to") SlotStatus to,
+            @Param("now") Instant now
+    );
+
+    @Modifying(clearAutomatically = true)
+    @Query("update AvailabilitySlot s set s.status = :to where s.id = :id and s.status = :from")
+    int transition(@Param("id") UUID id, @Param("from") SlotStatus from, @Param("to") SlotStatus to);
 
     @Query("""
             select s from AvailabilitySlot s

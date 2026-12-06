@@ -4,12 +4,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tn.issat.medical.calendrier_service.dto.CreateSlotRequest;
-import tn.issat.medical.calendrier_service.dto.GenerateSlotsRequest;
-import tn.issat.medical.calendrier_service.dto.GenerateSlotsResponse;
-import tn.issat.medical.calendrier_service.dto.SlotResponse;
+import tn.issat.medical.calendrier_service.dto.*;
 import tn.issat.medical.calendrier_service.exception.InvalidSlotException;
 import tn.issat.medical.calendrier_service.exception.SlotAlreadyBookedException;
+import tn.issat.medical.calendrier_service.exception.SlotNotAvailableException;
 import tn.issat.medical.calendrier_service.exception.SlotNotFoundException;
 import tn.issat.medical.calendrier_service.model.AvailabilitySlot;
 import tn.issat.medical.calendrier_service.model.SlotStatus;
@@ -201,4 +199,38 @@ public class SlotService {
                 .map(slot -> SlotResponse.fromEntity(slot, clinicZone))
                 .toList();
     }
+
+
+    @Transactional
+    public SlotSnapshot reserve(UUID id) {
+        int updated = slotRepository.reserveIfAvailableAndFuture(
+                id,
+                SlotStatus.AVAILABLE,
+                SlotStatus.BOOKED,
+                clock.instant()
+        );
+
+        if (updated == 1) {
+            AvailabilitySlot slot = slotRepository.findById(id)
+                    .orElseThrow(() -> new SlotNotFoundException("Slot not found: " + id));
+            return SlotSnapshot.fromEntity(slot, clinicZone);
+        }
+
+        if (slotRepository.existsById(id)) {
+            throw new SlotNotAvailableException("Slot is not available or has already started: " + id);
+        }
+        throw new SlotNotFoundException("Slot not found: " + id);
+    }
+
+    @Transactional
+    public SlotReleaseResponse release(UUID id) {
+        int updated = slotRepository.transition(id, SlotStatus.BOOKED, SlotStatus.AVAILABLE);
+
+        if (updated == 1 || slotRepository.existsById(id)) {
+            return new SlotReleaseResponse(id, SlotStatus.AVAILABLE);
+        }
+
+        throw new SlotNotFoundException("Slot not found: " + id);
+    }
+
 }

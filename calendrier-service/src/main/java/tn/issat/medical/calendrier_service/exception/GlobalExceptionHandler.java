@@ -53,13 +53,16 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
     }
 
-    @ExceptionHandler({SlotAlreadyBookedException.class, DataIntegrityViolationException.class})
+    @ExceptionHandler({SlotAlreadyBookedException.class, SlotNotAvailableException.class, DataIntegrityViolationException.class})
     public ResponseEntity<Map<String, Object>> handleConflict(RuntimeException ex) {
         String message = (ex instanceof DataIntegrityViolationException)
                 ? "Slot overlaps or duplicates an existing slot"
                 : ex.getMessage();
         return buildResponse(HttpStatus.CONFLICT, "Conflict", message);
     }
+
+
+
 
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status, String error, String message) {
         Map<String, Object> body = new LinkedHashMap<>();
