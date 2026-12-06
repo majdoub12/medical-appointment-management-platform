@@ -1,0 +1,29 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: calendrier-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/calendrier_db
+    username: calendrier_user
+    password: ${CALENDRIER_DB_PASSWORD:change_me_calendrier}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+jwt:
+  secret: ${JWT_SECRET}
+
+clinic:
+  zone-id: Africa/Tunis
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
