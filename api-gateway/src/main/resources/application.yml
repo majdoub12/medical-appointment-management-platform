@@ -1,0 +1,53 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: sample-service
+              uri: lb://SAMPLE-SERVICE
+              predicates:
+                - Path=/api/sample/**
+              filters:
+                - StripPrefix=2
+
+            - id: auth-service
+              uri: lb://AUTH-SERVICE
+              predicates:
+                - Path=/api/auth/**
+              filters:
+                - StripPrefix=1
+
+            - id: patient-service
+              uri: lb://PATIENT-SERVICE
+              predicates:
+                - Path=/api/patients/**
+              filters:
+                - StripPrefix=1
+
+            - id: medecin-doctors
+              uri: lb://MEDECIN-SERVICE
+              predicates:
+                - Path=/api/doctors/**
+              filters:
+                - StripPrefix=1
+
+            - id: medecin-specialties
+              uri: lb://MEDECIN-SERVICE
+              predicates:
+                - Path=/api/specialties/**
+              filters:
+                - StripPrefix=1
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+jwt:
+  secret: ${JWT_SECRET}
