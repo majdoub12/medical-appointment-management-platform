@@ -44,6 +44,14 @@ spring:
               filters:
                 - StripPrefix=1
 
+            - id: calendrier-service
+              uri: lb://CALENDRIER-SERVICE
+              predicates:
+                - Path=/api/calendars/**
+              filters:
+                - StripPrefix=1
+
+
 eureka:
   client:
     service-url:

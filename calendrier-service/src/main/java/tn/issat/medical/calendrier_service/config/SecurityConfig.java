@@ -3,6 +3,7 @@ package tn.issat.medical.calendrier_service.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -51,7 +52,10 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
-                        .anyRequest().authenticated()
+                        .requestMatchers(HttpMethod.POST, "/calendars/slots/**").hasRole("MEDECIN")
+                        .requestMatchers(HttpMethod.DELETE, "/calendars/slots/**").hasRole("MEDECIN")
+                        .requestMatchers(HttpMethod.GET, "/calendars/doctors/**").authenticated()
+                        .anyRequest().denyAll()
                 )
                 .oauth2ResourceServer(o -> o
                         .jwt(j -> j.jwtAuthenticationConverter(jwtAuthenticationConverter))
