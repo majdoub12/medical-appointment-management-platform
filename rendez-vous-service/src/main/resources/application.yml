@@ -1,0 +1,32 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: rendez-vous-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/rendezvous_db
+    username: rendezvous_user
+    password: ${RENDEZVOUS_DB_PASSWORD:change_me_rendezvous}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+jwt:
+  secret: ${JWT_SECRET}
+
+clinic:
+  zone-id: Africa/Tunis
+
+internal:
+  api-key: ${INTERNAL_API_KEY}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
