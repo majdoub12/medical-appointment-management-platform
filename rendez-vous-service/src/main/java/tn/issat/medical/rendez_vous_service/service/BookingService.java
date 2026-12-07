@@ -2,7 +2,6 @@ package tn.issat.medical.rendez_vous_service.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tn.issat.medical.rendez_vous_service.client.CalendrierClient;
 import tn.issat.medical.rendez_vous_service.client.SlotSnapshot;
@@ -22,26 +21,25 @@ import java.util.UUID;
 public class BookingService {
 
     private static final Logger log = LoggerFactory.getLogger(BookingService.class);
-    private static final int MAX_RELEASE_ATTEMPTS = 3;
 
     private final CalendrierClient calendrierClient;
     private final AppointmentRepository appointmentRepository;
+    private final SlotReleaser slotReleaser;
     private final ZoneId clinicZone;
     private final Clock clock;
-    private final long retryDelayMs;
 
     public BookingService(
             CalendrierClient calendrierClient,
             AppointmentRepository appointmentRepository,
+            SlotReleaser slotReleaser,
             ZoneId clinicZone,
-            Clock clock,
-            @Value("${booking.release-retry-delay-ms:200}") long retryDelayMs
+            Clock clock
     ) {
         this.calendrierClient = calendrierClient;
         this.appointmentRepository = appointmentRepository;
+        this.slotReleaser = slotReleaser;
         this.clinicZone = clinicZone;
         this.clock = clock;
-        this.retryDelayMs = retryDelayMs;
     }
 
     public AppointmentResponse book(UUID patientId, String patientEmail, String patientName, UUID slotId) {
@@ -69,38 +67,12 @@ public class BookingService {
             }
 
             log.warn("Failed to persist appointment for slotId={}, initiating compensation release", slotId, ex);
-            releaseWithRetry(slotId);
+            slotReleaser.releaseWithRetry(slotId);
             throw new BookingFailedException("Failed to persist appointment for slotId=" + slotId, ex);
         }
 
         // Phase 6: Publish AppointmentConfirmedEvent to RabbitMQ here
 
         return AppointmentMapper.toResponse(saved, clinicZone);
-    }
-
-    public boolean releaseWithRetry(UUID slotId) {
-        for (int attempt = 1; attempt <= MAX_RELEASE_ATTEMPTS; attempt++) {
-            try {
-                calendrierClient.release(slotId);
-                return true;
-            } catch (Exception ex) {
-                log.warn("Compensation release attempt {}/{} failed for slotId={}", attempt, MAX_RELEASE_ATTEMPTS, slotId, ex);
-                if (attempt < MAX_RELEASE_ATTEMPTS && retryDelayMs > 0) {
-                    try {
-                        Thread.sleep(retryDelayMs * attempt);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
-                }
-            }
-        }
-
-        log.error(
-                "CRITICAL: Compensation release exhausted all {} attempts for slotId={}. Slot remains BOOKED without a confirmed appointment.",
-                MAX_RELEASE_ATTEMPTS,
-                slotId
-        );
-        return false;
     }
 }

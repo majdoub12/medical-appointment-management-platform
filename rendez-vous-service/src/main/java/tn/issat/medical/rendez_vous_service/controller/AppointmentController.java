@@ -10,6 +10,7 @@ import tn.issat.medical.rendez_vous_service.dto.AppointmentResponse;
 import tn.issat.medical.rendez_vous_service.dto.BookAppointmentRequest;
 import tn.issat.medical.rendez_vous_service.service.AppointmentQueryService;
 import tn.issat.medical.rendez_vous_service.service.BookingService;
+import tn.issat.medical.rendez_vous_service.service.CancellationService;
 
 import java.util.List;
 import java.util.UUID;
@@ -20,10 +21,16 @@ public class AppointmentController {
 
     private final BookingService bookingService;
     private final AppointmentQueryService queryService;
+    private final CancellationService cancellationService;
 
-    public AppointmentController(BookingService bookingService, AppointmentQueryService queryService) {
+    public AppointmentController(
+            BookingService bookingService,
+            AppointmentQueryService queryService,
+            CancellationService cancellationService
+    ) {
         this.bookingService = bookingService;
         this.queryService = queryService;
+        this.cancellationService = cancellationService;
     }
 
     @PostMapping
@@ -58,5 +65,14 @@ public class AppointmentController {
     ) {
         UUID callerId = UUID.fromString(jwt.getSubject());
         return ResponseEntity.ok(queryService.getForCaller(id, callerId));
+    }
+
+    @PatchMapping("/{id}/cancel")
+    public ResponseEntity<AppointmentResponse> cancel(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id
+    ) {
+        UUID callerId = UUID.fromString(jwt.getSubject());
+        return ResponseEntity.ok(cancellationService.cancel(id, callerId));
     }
 }

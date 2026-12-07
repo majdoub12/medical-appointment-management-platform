@@ -51,8 +51,10 @@ class BookingServiceTest {
     @BeforeEach
     void setUp() {
         Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
-        bookingService = new BookingService(calendrierClient, appointmentRepository, TUNIS, fixedClock, 0L);
+        SlotReleaser slotReleaser = new SlotReleaser(calendrierClient, 0L);
+        bookingService = new BookingService(calendrierClient, appointmentRepository, slotReleaser, TUNIS, fixedClock);
     }
+
 
     @Test
     void book_reserveOkAndSaveOk_returnsConfirmedAppointment() {

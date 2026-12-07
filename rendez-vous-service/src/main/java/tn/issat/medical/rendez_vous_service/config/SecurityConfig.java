@@ -56,11 +56,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/appointments/me").hasRole("PATIENT")
                         .requestMatchers(HttpMethod.GET, "/appointments/doctor/me").hasRole("MEDECIN")
                         .requestMatchers(HttpMethod.GET, "/appointments/*").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/appointments/*/cancel").hasAnyRole("PATIENT", "MEDECIN")
                         .anyRequest().denyAll()
                 )
                 .oauth2ResourceServer(o -> o
                         .jwt(j -> j.jwtAuthenticationConverter(jwtAuthenticationConverter))
                 );
+
 
 
         return http.build();
