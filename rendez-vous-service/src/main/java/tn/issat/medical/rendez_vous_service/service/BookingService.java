@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import tn.issat.medical.rendez_vous_service.client.CalendrierClient;
 import tn.issat.medical.rendez_vous_service.client.SlotSnapshot;
 import tn.issat.medical.rendez_vous_service.dto.AppointmentResponse;
+import tn.issat.medical.rendez_vous_service.event.AppointmentEventPublisher;
 import tn.issat.medical.rendez_vous_service.exception.BookingFailedException;
 import tn.issat.medical.rendez_vous_service.exception.SlotUnavailableException;
 import tn.issat.medical.rendez_vous_service.mapper.AppointmentMapper;
@@ -25,6 +26,7 @@ public class BookingService {
     private final CalendrierClient calendrierClient;
     private final AppointmentRepository appointmentRepository;
     private final SlotReleaser slotReleaser;
+    private final AppointmentEventPublisher eventPublisher;
     private final ZoneId clinicZone;
     private final Clock clock;
 
@@ -32,12 +34,14 @@ public class BookingService {
             CalendrierClient calendrierClient,
             AppointmentRepository appointmentRepository,
             SlotReleaser slotReleaser,
+            AppointmentEventPublisher eventPublisher,
             ZoneId clinicZone,
             Clock clock
     ) {
         this.calendrierClient = calendrierClient;
         this.appointmentRepository = appointmentRepository;
         this.slotReleaser = slotReleaser;
+        this.eventPublisher = eventPublisher;
         this.clinicZone = clinicZone;
         this.clock = clock;
     }
@@ -71,7 +75,7 @@ public class BookingService {
             throw new BookingFailedException("Failed to persist appointment for slotId=" + slotId, ex);
         }
 
-        // Phase 6: Publish AppointmentConfirmedEvent to RabbitMQ here
+        eventPublisher.publishCreated(saved);
 
         return AppointmentMapper.toResponse(saved, clinicZone);
     }

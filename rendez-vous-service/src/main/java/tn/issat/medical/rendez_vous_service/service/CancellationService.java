@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import tn.issat.medical.rendez_vous_service.dto.AppointmentResponse;
+import tn.issat.medical.rendez_vous_service.event.AppointmentEventPublisher;
 import tn.issat.medical.rendez_vous_service.exception.AppointmentNotCancellableException;
 import tn.issat.medical.rendez_vous_service.exception.AppointmentNotFoundException;
 import tn.issat.medical.rendez_vous_service.mapper.AppointmentMapper;
@@ -23,17 +24,20 @@ public class CancellationService {
 
     private final AppointmentRepository appointmentRepository;
     private final SlotReleaser slotReleaser;
+    private final AppointmentEventPublisher eventPublisher;
     private final ZoneId clinicZone;
     private final Clock clock;
 
     public CancellationService(
             AppointmentRepository appointmentRepository,
             SlotReleaser slotReleaser,
+            AppointmentEventPublisher eventPublisher,
             ZoneId clinicZone,
             Clock clock
     ) {
         this.appointmentRepository = appointmentRepository;
         this.slotReleaser = slotReleaser;
+        this.eventPublisher = eventPublisher;
         this.clinicZone = clinicZone;
         this.clock = clock;
     }
@@ -71,10 +75,10 @@ public class CancellationService {
             );
         }
 
-        // Phase 6: Publish APPOINTMENT_CANCELLED event to RabbitMQ here
-
         Appointment cancelled = appointmentRepository.findById(id)
                 .orElseThrow(() -> new AppointmentNotFoundException("Appointment not found"));
+
+        eventPublisher.publishCancelled(cancelled);
 
         return AppointmentMapper.toResponse(cancelled, clinicZone);
     }

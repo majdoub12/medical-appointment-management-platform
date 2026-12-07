@@ -17,6 +17,12 @@ spring:
         jdbc:
           time_zone: UTC
 
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBITMQ_USER:medical}
+    password: ${RABBITMQ_PASSWORD:change_me_rabbit}
+
 jwt:
   secret: ${JWT_SECRET}
 

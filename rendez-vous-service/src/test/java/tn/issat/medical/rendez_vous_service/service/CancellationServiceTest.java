@@ -7,6 +7,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tn.issat.medical.rendez_vous_service.dto.AppointmentResponse;
+import tn.issat.medical.rendez_vous_service.event.AppointmentEventPublisher;
 import tn.issat.medical.rendez_vous_service.exception.AppointmentNotCancellableException;
 import tn.issat.medical.rendez_vous_service.exception.AppointmentNotFoundException;
 import tn.issat.medical.rendez_vous_service.model.Appointment;
@@ -36,6 +37,9 @@ class CancellationServiceTest {
     @Mock
     private SlotReleaser slotReleaser;
 
+    @Mock
+    private AppointmentEventPublisher eventPublisher;
+
     private CancellationService cancellationService;
 
     private final UUID appointmentId = UUID.randomUUID();
@@ -46,7 +50,13 @@ class CancellationServiceTest {
     @BeforeEach
     void setUp() {
         Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
-        cancellationService = new CancellationService(appointmentRepository, slotReleaser, TUNIS, fixedClock);
+        cancellationService = new CancellationService(
+                appointmentRepository,
+                slotReleaser,
+                eventPublisher,
+                TUNIS,
+                fixedClock
+        );
     }
 
     private Appointment buildAppointment(AppointmentStatus status) {
@@ -89,6 +99,7 @@ class CancellationServiceTest {
         InOrder inOrder = inOrder(appointmentRepository, slotReleaser);
         inOrder.verify(appointmentRepository).transition(appointmentId, AppointmentStatus.CONFIRMED, AppointmentStatus.CANCELLED, NOW);
         inOrder.verify(slotReleaser).releaseWithRetry(slotId);
+        verify(eventPublisher, times(1)).publishCancelled(any(Appointment.class));
     }
 
     @Test
@@ -107,6 +118,7 @@ class CancellationServiceTest {
 
         assertEquals(AppointmentStatus.CANCELLED, response.status());
         verify(slotReleaser, times(1)).releaseWithRetry(slotId);
+        verify(eventPublisher, times(1)).publishCancelled(any(Appointment.class));
     }
 
     @Test
@@ -120,6 +132,7 @@ class CancellationServiceTest {
 
         verify(appointmentRepository, never()).transition(any(), any(), any(), any());
         verify(slotReleaser, never()).releaseWithRetry(any());
+        verify(eventPublisher, never()).publishCancelled(any());
     }
 
     @Test
@@ -133,6 +146,7 @@ class CancellationServiceTest {
 
         verify(appointmentRepository, never()).transition(any(), any(), any(), any());
         verify(slotReleaser, never()).releaseWithRetry(any());
+        verify(eventPublisher, never()).publishCancelled(any());
     }
 
     @Test
@@ -146,6 +160,7 @@ class CancellationServiceTest {
 
         verify(appointmentRepository, never()).transition(any(), any(), any(), any());
         verify(slotReleaser, never()).releaseWithRetry(any());
+        verify(eventPublisher, never()).publishCancelled(any());
     }
 
     @Test
@@ -160,6 +175,7 @@ class CancellationServiceTest {
         );
 
         verify(slotReleaser, never()).releaseWithRetry(any());
+        verify(eventPublisher, never()).publishCancelled(any());
     }
 
     @Test
@@ -178,5 +194,6 @@ class CancellationServiceTest {
 
         assertEquals(AppointmentStatus.CANCELLED, response.status());
         verify(slotReleaser, times(1)).releaseWithRetry(slotId);
+        verify(eventPublisher, times(1)).publishCancelled(any(Appointment.class));
     }
 }

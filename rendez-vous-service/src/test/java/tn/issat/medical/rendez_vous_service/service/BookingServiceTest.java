@@ -8,6 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import tn.issat.medical.rendez_vous_service.client.CalendrierClient;
 import tn.issat.medical.rendez_vous_service.client.SlotSnapshot;
 import tn.issat.medical.rendez_vous_service.dto.AppointmentResponse;
+import tn.issat.medical.rendez_vous_service.event.AppointmentEventPublisher;
 import tn.issat.medical.rendez_vous_service.exception.BookingFailedException;
 import tn.issat.medical.rendez_vous_service.exception.CalendrierUnavailableException;
 import tn.issat.medical.rendez_vous_service.exception.SlotNotFoundException;
@@ -35,6 +36,9 @@ class BookingServiceTest {
     @Mock
     private AppointmentRepository appointmentRepository;
 
+    @Mock
+    private AppointmentEventPublisher eventPublisher;
+
     private BookingService bookingService;
 
     private final UUID patientId = UUID.randomUUID();
@@ -52,9 +56,15 @@ class BookingServiceTest {
     void setUp() {
         Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
         SlotReleaser slotReleaser = new SlotReleaser(calendrierClient, 0L);
-        bookingService = new BookingService(calendrierClient, appointmentRepository, slotReleaser, TUNIS, fixedClock);
+        bookingService = new BookingService(
+                calendrierClient,
+                appointmentRepository,
+                slotReleaser,
+                eventPublisher,
+                TUNIS,
+                fixedClock
+        );
     }
-
 
     @Test
     void book_reserveOkAndSaveOk_returnsConfirmedAppointment() {
@@ -74,6 +84,7 @@ class BookingServiceTest {
         assertEquals("Dr House", response.doctorName());
         assertEquals(AppointmentStatus.CONFIRMED, response.status());
         verify(calendrierClient, never()).release(any());
+        verify(eventPublisher, times(1)).publishCreated(any(Appointment.class));
     }
 
     @Test
@@ -86,6 +97,7 @@ class BookingServiceTest {
 
         verify(appointmentRepository, never()).save(any());
         verify(calendrierClient, never()).release(any());
+        verify(eventPublisher, never()).publishCreated(any());
     }
 
     @Test
@@ -98,6 +110,7 @@ class BookingServiceTest {
 
         verify(appointmentRepository, never()).save(any());
         verify(calendrierClient, never()).release(any());
+        verify(eventPublisher, never()).publishCreated(any());
     }
 
     @Test
@@ -110,6 +123,7 @@ class BookingServiceTest {
 
         verify(appointmentRepository, never()).save(any());
         verify(calendrierClient, never()).release(any());
+        verify(eventPublisher, never()).publishCreated(any());
     }
 
     @Test
@@ -123,6 +137,7 @@ class BookingServiceTest {
         );
 
         verify(calendrierClient, times(1)).release(slotId);
+        verify(eventPublisher, never()).publishCreated(any());
     }
 
     @Test
@@ -141,6 +156,7 @@ class BookingServiceTest {
         );
 
         verify(calendrierClient, times(3)).release(slotId);
+        verify(eventPublisher, never()).publishCreated(any());
     }
 
     @Test
@@ -157,6 +173,7 @@ class BookingServiceTest {
         );
 
         verify(calendrierClient, times(3)).release(slotId);
+        verify(eventPublisher, never()).publishCreated(any());
     }
 
     @Test
@@ -170,5 +187,6 @@ class BookingServiceTest {
         );
 
         verify(calendrierClient, never()).release(any());
+        verify(eventPublisher, never()).publishCreated(any());
     }
 }
