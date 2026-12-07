@@ -8,6 +8,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import reactor.core.Disposable;
 import reactor.core.publisher.Mono;
+import reactor.rabbitmq.AcknowledgableDelivery;
 import reactor.rabbitmq.ConsumeOptions;
 import reactor.rabbitmq.Receiver;
 import reactor.util.retry.Retry;
@@ -40,19 +41,7 @@ public class NotificationConsumer {
         this.subscription = declarer.declare()
                 .doOnSuccess(v -> log.info("RabbitMQ topology declared; subscribing to {}", RabbitConfig.QUEUE_NAME))
                 .thenMany(receiver.consumeManualAck(RabbitConfig.QUEUE_NAME, new ConsumeOptions().qos(10)))
-                .concatMap(delivery ->
-                        handler.handle(delivery.getBody())
-                                .then(Mono.fromRunnable(delivery::ack))
-                                .onErrorResume(ex -> {
-                                    // Never log message body or PII
-                                    log.error(
-                                            "Rejecting invalid/poison message to DLQ: routingKey={}, reason={}",
-                                            delivery.getEnvelope().getRoutingKey(),
-                                            ex.getMessage()
-                                    );
-                                    return Mono.fromRunnable(() -> delivery.nack(false));
-                                })
-                )
+                .concatMap(this::processDelivery)
                 .retryWhen(Retry.backoff(Long.MAX_VALUE, Duration.ofSeconds(2))
                         .maxBackoff(Duration.ofSeconds(30))
                         .doBeforeRetry(signal -> log.warn(
@@ -60,6 +49,22 @@ public class NotificationConsumer {
                                 signal.totalRetries() + 1
                         )))
                 .subscribe();
+    }
+
+    Mono<Void> processDelivery(AcknowledgableDelivery delivery) {
+        return handler.handle(delivery.getBody())
+                .then(Mono.fromRunnable(delivery::ack))
+                .onErrorResume(ex -> {
+                    String routingKey = delivery.getEnvelope() != null
+                            ? delivery.getEnvelope().getRoutingKey()
+                            : "unknown";
+                    log.error(
+                            "Rejecting message to DLQ: routingKey={}, exceptionClass={}",
+                            routingKey,
+                            ex.getClass().getSimpleName()
+                    );
+                    return Mono.fromRunnable(() -> delivery.nack(false));
+                });
     }
 
     @PreDestroy

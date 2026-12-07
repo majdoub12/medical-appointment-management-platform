@@ -21,6 +21,10 @@ notification:
   mail:
     from: no-reply@clinic.local
 
+  retry:
+    max-retries: 3
+    initial-backoff-ms: 1000
+
 clinic:
   zone-id: Africa/Tunis
 
