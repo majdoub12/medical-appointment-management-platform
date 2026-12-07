@@ -51,6 +51,7 @@ public class NotificationConsumer {
                 .subscribe();
     }
 
+
     Mono<Void> processDelivery(AcknowledgableDelivery delivery) {
         return handler.handle(delivery.getBody())
                 .then(Mono.fromRunnable(delivery::ack))
@@ -64,7 +65,8 @@ public class NotificationConsumer {
                             ex.getClass().getSimpleName()
                     );
                     return Mono.fromRunnable(() -> delivery.nack(false));
-                });
+                })
+                .then();
     }
 
     @PreDestroy
