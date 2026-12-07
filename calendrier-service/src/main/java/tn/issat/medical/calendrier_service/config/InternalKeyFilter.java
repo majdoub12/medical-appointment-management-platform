@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -35,6 +36,12 @@ public class InternalKeyFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
         String providedKey = request.getHeader(HEADER_NAME);
+        String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+
+        if (providedKey != null && authHeader != null && !authHeader.isBlank()) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Internal key cannot be combined with a user token");
+            return;
+        }
 
         if (providedKey != null) {
             byte[] providedBytes = providedKey.getBytes(StandardCharsets.UTF_8);
