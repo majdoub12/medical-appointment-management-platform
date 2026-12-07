@@ -1,0 +1,17 @@
+description: releasing a slot returns 200
+request:
+  method: POST
+  url: /internal/slots/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/release
+  headers:
+    X-Internal-Key: test-key
+  matchers:
+    headers:
+      - key: X-Internal-Key
+        regex: ".+"
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    slotId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    status: "AVAILABLE"

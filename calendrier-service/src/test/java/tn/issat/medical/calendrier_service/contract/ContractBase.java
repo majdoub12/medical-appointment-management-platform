@@ -4,10 +4,12 @@ import io.restassured.module.mockmvc.RestAssuredMockMvc;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.Mockito;
 import tn.issat.medical.calendrier_service.controller.InternalSlotController;
+import tn.issat.medical.calendrier_service.dto.SlotReleaseResponse;
 import tn.issat.medical.calendrier_service.dto.SlotSnapshot;
 import tn.issat.medical.calendrier_service.exception.GlobalExceptionHandler;
 import tn.issat.medical.calendrier_service.exception.SlotNotAvailableException;
 import tn.issat.medical.calendrier_service.exception.SlotNotFoundException;
+import tn.issat.medical.calendrier_service.model.SlotStatus;
 import tn.issat.medical.calendrier_service.service.SlotService;
 
 import java.time.OffsetDateTime;
@@ -39,6 +41,9 @@ public abstract class ContractBase {
 
         when(slotService.reserve(UNKNOWN_ID))
                 .thenThrow(new SlotNotFoundException("Slot not found: " + UNKNOWN_ID));
+        when(slotService.release(AVAILABLE_ID))
+                .thenReturn(new SlotReleaseResponse(AVAILABLE_ID, SlotStatus.AVAILABLE));
+
 
         RestAssuredMockMvc.standaloneSetup(
                 new InternalSlotController(slotService),
