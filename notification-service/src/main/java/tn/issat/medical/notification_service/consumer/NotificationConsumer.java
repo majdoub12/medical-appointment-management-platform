@@ -1,0 +1,71 @@
+package tn.issat.medical.notification_service.consumer;
+
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+import reactor.core.Disposable;
+import reactor.core.publisher.Mono;
+import reactor.rabbitmq.ConsumeOptions;
+import reactor.rabbitmq.Receiver;
+import reactor.util.retry.Retry;
+import tn.issat.medical.notification_service.config.RabbitConfig;
+
+import java.time.Duration;
+
+@Component
+public class NotificationConsumer {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationConsumer.class);
+
+    private final TopologyDeclarer declarer;
+    private final Receiver receiver;
+    private final NotificationHandler handler;
+    private Disposable subscription;
+
+    public NotificationConsumer(
+            TopologyDeclarer declarer,
+            Receiver receiver,
+            NotificationHandler handler
+    ) {
+        this.declarer = declarer;
+        this.receiver = receiver;
+        this.handler = handler;
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void startConsuming() {
+        this.subscription = declarer.declare()
+                .doOnSuccess(v -> log.info("RabbitMQ topology declared; subscribing to {}", RabbitConfig.QUEUE_NAME))
+                .thenMany(receiver.consumeManualAck(RabbitConfig.QUEUE_NAME, new ConsumeOptions().qos(10)))
+                .concatMap(delivery ->
+                        handler.handle(delivery.getBody())
+                                .then(Mono.fromRunnable(delivery::ack))
+                                .onErrorResume(ex -> {
+                                    // Never log message body or PII
+                                    log.error(
+                                            "Rejecting invalid/poison message to DLQ: routingKey={}, reason={}",
+                                            delivery.getEnvelope().getRoutingKey(),
+                                            ex.getMessage()
+                                    );
+                                    return Mono.fromRunnable(() -> delivery.nack(false));
+                                })
+                )
+                .retryWhen(Retry.backoff(Long.MAX_VALUE, Duration.ofSeconds(2))
+                        .maxBackoff(Duration.ofSeconds(30))
+                        .doBeforeRetry(signal -> log.warn(
+                                "RabbitMQ consumer stream disconnected (attempt {}), reconnecting...",
+                                signal.totalRetries() + 1
+                        )))
+                .subscribe();
+    }
+
+    @PreDestroy
+    public void stopConsuming() {
+        if (subscription != null && !subscription.isDisposed()) {
+            subscription.dispose();
+        }
+    }
+}
