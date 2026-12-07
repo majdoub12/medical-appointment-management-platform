@@ -15,6 +15,7 @@ import reactor.util.retry.Retry;
 import tn.issat.medical.notification_service.config.RabbitConfig;
 
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Component
 public class NotificationConsumer {
@@ -24,7 +25,8 @@ public class NotificationConsumer {
     private final TopologyDeclarer declarer;
     private final Receiver receiver;
     private final NotificationHandler handler;
-    private Disposable subscription;
+    private final AtomicBoolean started = new AtomicBoolean(false);
+    private volatile Disposable subscription;
 
     public NotificationConsumer(
             TopologyDeclarer declarer,
@@ -38,6 +40,10 @@ public class NotificationConsumer {
 
     @EventListener(ApplicationReadyEvent.class)
     public void startConsuming() {
+        if (!started.compareAndSet(false, true)) {
+            log.warn("Consumer already started; ignoring duplicate start request");
+            return;
+        }
         this.subscription = declarer.declare()
                 .doOnSuccess(v -> log.info("RabbitMQ topology declared; subscribing to {}", RabbitConfig.QUEUE_NAME))
                 .thenMany(receiver.consumeManualAck(RabbitConfig.QUEUE_NAME, new ConsumeOptions().qos(10)))
@@ -50,7 +56,6 @@ public class NotificationConsumer {
                         )))
                 .subscribe();
     }
-
 
     Mono<Void> processDelivery(AcknowledgableDelivery delivery) {
         return handler.handle(delivery.getBody())
@@ -71,8 +76,10 @@ public class NotificationConsumer {
 
     @PreDestroy
     public void stopConsuming() {
-        if (subscription != null && !subscription.isDisposed()) {
-            subscription.dispose();
+        Disposable current = subscription;
+        if (current != null && !current.isDisposed()) {
+            current.dispose();
         }
+        started.set(false);
     }
 }
