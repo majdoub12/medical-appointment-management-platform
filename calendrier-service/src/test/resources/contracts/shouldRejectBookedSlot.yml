@@ -1,0 +1,12 @@
+description: reserving an already booked slot returns 409
+request:
+  method: POST
+  url: /internal/slots/cccccccc-cccc-cccc-cccc-cccccccccccc/reserve
+  headers:
+    X-Internal-Key: test-key
+  matchers:
+    headers:
+      - key: X-Internal-Key
+        regex: ".+"
+response:
+  status: 409

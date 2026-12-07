@@ -1,0 +1,12 @@
+description: reserving an unknown slot returns 404
+request:
+  method: POST
+  url: /internal/slots/dddddddd-dddd-dddd-dddd-dddddddddddd/reserve
+  headers:
+    X-Internal-Key: test-key
+  matchers:
+    headers:
+      - key: X-Internal-Key
+        regex: ".+"
+response:
+  status: 404

@@ -1,0 +1,20 @@
+description: reserving an available slot returns its snapshot
+request:
+  method: POST
+  url: /internal/slots/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/reserve
+  headers:
+    X-Internal-Key: test-key
+  matchers:
+    headers:
+      - key: X-Internal-Key
+        regex: ".+"
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    slotId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    doctorId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+    doctorName: "Dr Test"
+    startTime: "2026-12-20T09:00:00+01:00"
+    endTime: "2026-12-20T09:30:00+01:00"
