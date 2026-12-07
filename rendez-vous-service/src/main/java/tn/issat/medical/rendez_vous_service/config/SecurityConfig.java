@@ -24,9 +24,7 @@ public class SecurityConfig {
 
     @Bean
     public JwtDecoder jwtDecoder(@Value("${jwt.secret}") String secretBase64) {
-        byte[] keyBytes = Base64.getDecoder().decode(secretBase64);
-        SecretKey key = new SecretKeySpec(keyBytes, "HmacSHA256");
-        return NimbusJwtDecoder.withSecretKey(key)
+        return NimbusJwtDecoder.withSecretKey(SigningSecret.hmacKey(secretBase64))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
     }
@@ -67,4 +65,6 @@ public class SecurityConfig {
 
         return http.build();
     }
+
+
 }

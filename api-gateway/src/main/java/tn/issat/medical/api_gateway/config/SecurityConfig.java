@@ -25,11 +25,10 @@ import java.util.List;
 @EnableWebFluxSecurity
 public class SecurityConfig {
 
+
     @Bean
     public ReactiveJwtDecoder reactiveJwtDecoder(@Value("${jwt.secret}") String secretBase64) {
-        byte[] keyBytes = Base64.getDecoder().decode(secretBase64);
-        SecretKey key = new SecretKeySpec(keyBytes, "HmacSHA256");
-        return NimbusReactiveJwtDecoder.withSecretKey(key)
+        return NimbusReactiveJwtDecoder.withSecretKey(SigningSecret.hmacKey(secretBase64))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
     }

@@ -16,8 +16,6 @@ public class JwtConfig {
 
     @Bean
     JwtEncoder jwtEncoder(@Value("${jwt.secret}") String secretBase64) {
-        byte[] keyBytes = Base64.getDecoder().decode(secretBase64);
-        SecretKey secretKey = new SecretKeySpec(keyBytes, "HmacSHA256");
-        return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey));
+        return new NimbusJwtEncoder(new ImmutableSecret<>(SigningSecret.hmacKey(secretBase64)));
     }
 }
