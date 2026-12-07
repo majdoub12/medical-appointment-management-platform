@@ -53,11 +53,15 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/appointments").hasRole("PATIENT")
-                        .anyRequest().authenticated()
+                        .requestMatchers(HttpMethod.GET, "/appointments/me").hasRole("PATIENT")
+                        .requestMatchers(HttpMethod.GET, "/appointments/doctor/me").hasRole("MEDECIN")
+                        .requestMatchers(HttpMethod.GET, "/appointments/*").authenticated()
+                        .anyRequest().denyAll()
                 )
                 .oauth2ResourceServer(o -> o
                         .jwt(j -> j.jwtAuthenticationConverter(jwtAuthenticationConverter))
                 );
+
 
         return http.build();
     }

@@ -9,6 +9,7 @@ import tn.issat.medical.rendez_vous_service.client.SlotSnapshot;
 import tn.issat.medical.rendez_vous_service.dto.AppointmentResponse;
 import tn.issat.medical.rendez_vous_service.exception.BookingFailedException;
 import tn.issat.medical.rendez_vous_service.exception.SlotUnavailableException;
+import tn.issat.medical.rendez_vous_service.mapper.AppointmentMapper;
 import tn.issat.medical.rendez_vous_service.model.Appointment;
 import tn.issat.medical.rendez_vous_service.model.AppointmentStatus;
 import tn.issat.medical.rendez_vous_service.repository.AppointmentRepository;
@@ -74,7 +75,7 @@ public class BookingService {
 
         // Phase 6: Publish AppointmentConfirmedEvent to RabbitMQ here
 
-        return AppointmentResponse.fromEntity(saved, clinicZone);
+        return AppointmentMapper.toResponse(saved, clinicZone);
     }
 
     public boolean releaseWithRetry(UUID slotId) {
