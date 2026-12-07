@@ -4,6 +4,13 @@ server:
 spring:
   application:
     name: notification-service
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: 1025
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
 notification:
   rabbit:
@@ -11,6 +18,11 @@ notification:
     port: 5672
     username: ${RABBITMQ_USER:medical}
     password: ${RABBITMQ_PASSWORD:change_me_rabbit}
+  mail:
+    from: no-reply@clinic.local
+
+clinic:
+  zone-id: Africa/Tunis
 
 eureka:
   client:

@@ -5,6 +5,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import tn.issat.medical.notification_service.event.AppointmentEvent;
+import tn.issat.medical.notification_service.mail.EmailComposer;
+import tn.issat.medical.notification_service.mail.EmailMessage;
+import tn.issat.medical.notification_service.mail.ReactiveMailSender;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Set;
@@ -19,23 +22,31 @@ public class NotificationHandler {
     );
 
     private final JsonMapper jsonMapper;
+    private final EmailComposer emailComposer;
+    private final ReactiveMailSender mailSender;
 
-    public NotificationHandler(JsonMapper jsonMapper) {
+    public NotificationHandler(
+            JsonMapper jsonMapper,
+            EmailComposer emailComposer,
+            ReactiveMailSender mailSender
+    ) {
         this.jsonMapper = jsonMapper;
+        this.emailComposer = emailComposer;
+        this.mailSender = mailSender;
     }
 
     public Mono<Void> handle(byte[] body) {
         return Mono.fromCallable(() -> parseAndValidate(body))
-                .doOnNext(event -> {
-                    // Log only non-PII identifiers (never patientEmail or patientName)
-                    log.info(
-                            "Processed appointment event: eventType={}, appointmentId={}, eventId={}",
-                            event.eventType(),
-                            event.appointmentId(),
-                            event.eventId()
-                    );
-                })
-                .then();
+                .flatMap(event -> {
+                    EmailMessage message = emailComposer.compose(event);
+                    return mailSender.send(message)
+                            .doOnSuccess(v -> log.info(
+                                    "Notification email sent: eventType={}, appointmentId={}, eventId={}",
+                                    event.eventType(),
+                                    event.appointmentId(),
+                                    event.eventId()
+                            ));
+                });
     }
 
     private AppointmentEvent parseAndValidate(byte[] body) {
