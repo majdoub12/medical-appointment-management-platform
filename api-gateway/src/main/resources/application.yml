@@ -51,6 +51,14 @@ spring:
               filters:
                 - StripPrefix=1
 
+            - id: rendez-vous-service
+              uri: lb://RENDEZ-VOUS-SERVICE
+              predicates:
+                - Path=/api/appointments/**
+              filters:
+                - StripPrefix=1
+
+
 
 eureka:
   client:

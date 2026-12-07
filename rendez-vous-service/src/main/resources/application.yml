@@ -34,3 +34,6 @@ eureka:
 calendrier:
   base-url: http://calendrier-service
   use-load-balancer: true
+
+booking:
+  release-retry-delay-ms: 200
